@@ -1,0 +1,20 @@
+# 🕰️ Tik-Tak Academy
+
+Prosta gra w przeglądarce, która uczy dzieci odczytywać zegar ze wskazówkami.
+
+Otwórz `index.html` w przeglądarce, nic nie trzeba instalować.
+
+## Etapy
+1. **Godziny** – krótka, czerwona wskazówka.
+2. **Minuty** – długa, niebieska wskazówka, liczenie co 5.
+3. **Godziny i minuty** – obie wskazówki naraz.
+4. **Wyzwanie** – losowa godzina: ustaw ją na zegarze albo wpisz w okienko.
+
+Każdy etap zaczyna się krótką lekcją z zegarem do przesuwania, potem jest 5 zadań.
+Gwiazdki zapisują się w przeglądarce (localStorage).
+
+## Pliki
+- `index.html` – ekrany gry
+- `style.css` – wygląd
+- `clock.js` – tarcza zegara (SVG) z przeciąganymi wskazówkami
+- `game.js` – lekcje, zadania i sprawdzanie odpowiedzi

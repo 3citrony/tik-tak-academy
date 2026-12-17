@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tik-Tak Academy – nauka zegara</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🕰️ Tik-Tak Academy</h1>
+  </header>
+
+  <main>
+    <!-- MENU -->
+    <section id="menu" class="screen active">
+      <p class="intro">Nauczmy się odczytywać zegar! Przejdź etapy po kolei.</p>
+      <div class="stages" id="stage-list"></div>
+    </section>
+
+    <!-- LEKCJA -->
+    <section id="lesson" class="screen">
+      <button class="back" data-go="menu">← Menu</button>
+      <h2 id="lesson-title"></h2>
+      <div class="lesson-body">
+        <div class="lesson-text" id="lesson-text"></div>
+        <div class="clock-box">
+          <div id="lesson-clock"></div>
+          <div class="readout" id="lesson-readout"></div>
+          <p class="hint" id="lesson-hint"></p>
+        </div>
+      </div>
+      <button class="big primary" id="start-practice">Ćwiczymy! ▶</button>
+    </section>
+
+    <!-- ĆWICZENIA / WYZWANIE -->
+    <section id="practice" class="screen">
+      <button class="back" data-go="menu">← Menu</button>
+      <h2 id="practice-title"></h2>
+      <div id="progress" class="progress"></div>
+      <div id="challenge-bar" class="challenge-bar hidden">
+        <span>Sposób:</span>
+        <button class="mode" data-mode="set">🖐️ Ustaw na zegarze</button>
+        <button class="mode" data-mode="type">⌨️ Wpisz godzinę</button>
+        <button class="mode" data-mode="mix">🎲 Na zmianę</button>
+        <span class="score">⭐ <b id="score">0</b></span>
+      </div>
+      <p class="question" id="question"></p>
+      <div class="clock-box">
+        <div id="practice-clock"></div>
+      </div>
+      <div id="answers" class="answers"></div>
+      <p class="feedback" id="feedback"></p>
+    </section>
+
+    <!-- KONIEC ETAPU -->
+    <section id="done" class="screen">
+      <div class="done-box">
+        <div class="trophy">🏆</div>
+        <h2>Brawo!</h2>
+        <p id="done-text"></p>
+        <div class="stars" id="done-stars"></div>
+        <button class="big primary" id="done-next">Dalej ▶</button>
+        <button class="big" data-go="menu">Menu</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="clock.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
