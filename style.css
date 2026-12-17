@@ -98,3 +98,13 @@ button { font: inherit; }
 .done-box { text-align: center; background: var(--card); border-radius: 28px; padding: 30px; max-width: 520px; margin: 20px auto; }
 .trophy { font-size: 5rem; }
 .stars { font-size: 2.6rem; margin: 10px 0; }
+
+.switch-row { display: flex; justify-content: center; margin: 14px 0 4px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1rem; user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .slider { position: relative; width: 52px; height: 30px; background: #d8d2c0; border-radius: 30px; transition: background .2s; flex: none; }
+.switch .slider::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.switch input:checked + .slider { background: var(--red); }
+.switch input:checked + .slider::after { transform: translateX(22px); }
+.switch input:focus-visible + .slider { outline: 3px solid var(--blue); outline-offset: 2px; }
+#practice-switch { margin: 4px 0 0; }

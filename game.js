@@ -69,6 +69,20 @@ const saveStars = (id, n) => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {}
 };
 
+// ---------- tryb trudniejszy (bez podpisów 5, 10, 15… przy minutach) ----------
+const HARD_KEY = 'tiktak-hard';
+let hardMode = (() => { try { return localStorage.getItem(HARD_KEY) === '1'; } catch { return false; } })();
+document.querySelectorAll('.hard-toggle').forEach((cb) => {
+  cb.checked = hardMode;
+  cb.addEventListener('change', () => {
+    hardMode = cb.checked;
+    try { localStorage.setItem(HARD_KEY, hardMode ? '1' : '0'); } catch {}
+    document.querySelectorAll('.hard-toggle').forEach((o) => { o.checked = hardMode; });
+    if (game) practiceClock.setOptions({ showMinuteLabels: minuteLabelsFor(game.stage) });
+  });
+});
+const minuteLabelsFor = (stageId) => stageId !== 'hours' && !hardMode;
+
 // ---------- ekrany ----------
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
@@ -142,6 +156,7 @@ function startPractice(i) {
   game = { stage: STAGES[i].id, stageIndex: i, correct: 0, mistakes: 0, challenge: false };
   document.getElementById('practice-title').textContent = `Etap ${i + 1}: ${STAGES[i].name} – ćwiczenia`;
   document.getElementById('challenge-bar').classList.add('hidden');
+  document.getElementById('practice-switch').classList.toggle('hidden', game.stage === 'hours');
   $progress.classList.remove('hidden');
   show('practice');
   nextQuestion();
@@ -151,6 +166,7 @@ function startChallenge() {
   game = { stage: 'challenge', stageIndex: 3, challenge: true, mode: game?.mode || 'mix', score: 0 };
   document.getElementById('practice-title').textContent = 'Wyzwanie 🎲';
   document.getElementById('challenge-bar').classList.remove('hidden');
+  document.getElementById('practice-switch').classList.remove('hidden');
   $progress.classList.add('hidden');
   updateModeButtons();
   document.getElementById('score').textContent = 0;
@@ -188,7 +204,7 @@ function nextQuestion() {
   const clockOpts = {
     showHour: st !== 'minutes',
     showMinute: true,
-    showMinuteLabels: st !== 'hours',
+    showMinuteLabels: minuteLabelsFor(st),
     interactive: false,
   };
 
