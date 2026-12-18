@@ -4,7 +4,13 @@ const ROUNDS = 5; // ile poprawnych odpowiedzi kończy etap
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[rnd(0, arr.length - 1)];
 const fmt = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
-const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
+function shuffle(arr) { // Fisher–Yates
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 const STAGES = [
   {
@@ -31,11 +37,12 @@ const STAGES = [
       <p>Całe kółko to <b>60 minut</b>. Każda cyfra na tarczy to <b>5 minut więcej</b>, więc liczymy co 5:</p>
       <p class="count">1 → 5 &nbsp; 2 → 10 &nbsp; 3 → 15 &nbsp; 4 → 20 &nbsp; 6 → 30 …</p>
       <p>Małe liczby na zewnątrz tarczy podpowiadają, ile to minut.</p>
+      <p>A <b>małe kreski</b> między cyframi to <b>pojedyncze minuty</b>. Np. wskazówka 2 kreski za cyfrą 3 to 15 + 2 = <b>17 minut</b>.</p>
       <p>15 minut to <b>kwadrans</b>, a 30 minut to <b>pół godziny</b>.</p>
       <p>👉 Przesuń niebieską wskazówkę!</p>`,
     hint: 'Przeciągnij długą, niebieską wskazówkę.',
     demo: { interactive: 'minute', showHour: false, showMinuteLabels: true, start: [12, 15] },
-    readout: ({ m }) => `<b>${m}</b> minut`,
+    readout: ({ m }) => `<b>${m}</b> ${minutesWord(m)}`,
   },
   {
     id: 'both',
@@ -69,19 +76,45 @@ const saveStars = (id, n) => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {}
 };
 
-// ---------- tryb trudniejszy (bez podpisów 5, 10, 15… przy minutach) ----------
-const HARD_KEY = 'tiktak-hard';
-let hardMode = (() => { try { return localStorage.getItem(HARD_KEY) === '1'; } catch { return false; } })();
-document.querySelectorAll('.hard-toggle').forEach((cb) => {
-  cb.checked = hardMode;
+// ---------- ustawienia (przełączniki) ----------
+// hard: bez podpisów 5, 10, 15… przy minutach
+// exact: minuty co do jednej (wyłączone = tylko pełne piątki)
+const SETTINGS_KEY = 'tiktak-settings';
+const settings = Object.assign({ hard: false, exact: true }, (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+    if (localStorage.getItem('tiktak-hard') === '1') s.hard = true; // stary zapis
+    return s;
+  } catch { return {}; }
+})());
+document.querySelectorAll('[data-setting]').forEach((cb) => {
+  const key = cb.dataset.setting;
+  cb.checked = settings[key];
   cb.addEventListener('change', () => {
-    hardMode = cb.checked;
-    try { localStorage.setItem(HARD_KEY, hardMode ? '1' : '0'); } catch {}
-    document.querySelectorAll('.hard-toggle').forEach((o) => { o.checked = hardMode; });
-    if (game) practiceClock.setOptions({ showMinuteLabels: minuteLabelsFor(game.stage) });
+    settings[key] = cb.checked;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+    document.querySelectorAll(`[data-setting="${key}"]`).forEach((o) => { o.checked = settings[key]; });
+    applySettings(key);
   });
 });
-const minuteLabelsFor = (stageId) => stageId !== 'hours' && !hardMode;
+const minuteLabelsFor = (stageId) => stageId !== 'hours' && !settings.hard;
+const minuteStep = () => (settings.exact ? 1 : 5);
+
+function applySettings(key) {
+  lessonClock.setOptions({ snap: minuteStep() });
+  if (!game) return;
+  practiceClock.setOptions({ showMinuteLabels: minuteLabelsFor(game.stage), snap: minuteStep() });
+  // zmiana dokładności minut = nowe zadanie z nowej puli
+  if (key === 'exact' && document.getElementById('practice').classList.contains('active') && !game.locked) nextQuestion();
+}
+
+// odmiana: 1 minuta, 2 minuty, 5 minut, 22 minuty…
+function minutesWord(n) {
+  if (n === 1) return 'minuta';
+  const d = n % 10, t = n % 100;
+  return d >= 2 && d <= 4 && !(t >= 12 && t <= 14) ? 'minuty' : 'minut';
+}
+const minutesLabel = (m) => `${m} ${minutesWord(m)}`;
 
 // ---------- ekrany ----------
 function show(id) {
@@ -127,7 +160,7 @@ function openLesson(i) {
   document.getElementById('lesson-title').textContent = `Etap ${i + 1}: ${st.name}`;
   document.getElementById('lesson-text').innerHTML = st.lesson;
   document.getElementById('lesson-hint').textContent = st.hint;
-  lessonClock.setOptions({ showHour: true, showMinute: true, ...st.demo });
+  lessonClock.setOptions({ showHour: true, showMinute: true, snap: minuteStep(), ...st.demo });
   lessonClock.set(...st.demo.start);
   updateReadout(lessonClock.get());
   show('lesson');
@@ -144,13 +177,39 @@ const $progress = document.getElementById('progress');
 let game = null; // { stage, correct, mistakes, target, kind, challenge, mode, score, locked }
 
 function randomTarget(stageId) {
+  const step = minuteStep();
   if (stageId === 'hours') return { h: rnd(1, 12), m: 0 };
-  if (stageId === 'minutes') return { h: 12, m: rnd(0, 11) * 5 };
-  return { h: rnd(1, 12), m: rnd(0, 11) * 5 };
+  if (stageId === 'minutes') return { h: 12, m: rnd(0, 60 / step - 1) * step };
+  return { h: rnd(1, 12), m: rnd(0, 60 / step - 1) * step };
+}
+
+// Talia zadań: każda godzina pada raz, dopiero potem talia się tasuje od nowa.
+const decks = {};
+function allTargets(stageId) {
+  const step = minuteStep();
+  const out = [];
+  if (stageId === 'hours') { for (let h = 1; h <= 12; h++) out.push({ h, m: 0 }); return out; }
+  for (let m = 0; m < 60; m += step) {
+    if (stageId === 'minutes') out.push({ h: 12, m });
+    else for (let h = 1; h <= 12; h++) out.push({ h, m });
+  }
+  return out;
+}
+function drawTarget(stageId) {
+  const key = `${stageId}-${minuteStep()}`;
+  let deck = decks[key];
+  if (!deck || deck.items.length === 0) {
+    const items = shuffle(allTargets(stageId));
+    // nie zaczynaj nowej talii od tego samego, co było ostatnio
+    if (deck && deck.last && items.length > 1 && sameTime(items[items.length - 1], deck.last)) items.unshift(items.pop());
+    deck = decks[key] = { items, last: deck && deck.last };
+  }
+  deck.last = deck.items.pop();
+  return deck.last;
 }
 const sameTime = (a, b) => a.h === b.h && a.m === b.m;
 const label = (stageId, t) =>
-  stageId === 'hours' ? `${t.h}:00` : stageId === 'minutes' ? `${t.m} minut` : fmt(t.h, t.m);
+  stageId === 'hours' ? `${t.h}:00` : stageId === 'minutes' ? minutesLabel(t.m) : fmt(t.h, t.m);
 
 function startPractice(i) {
   game = { stage: STAGES[i].id, stageIndex: i, correct: 0, mistakes: 0, challenge: false };
@@ -198,13 +257,14 @@ function nextQuestion() {
   $feedback.className = 'feedback';
   $answers.innerHTML = '';
   const st = game.stage;
-  const target = randomTarget(st);
+  const target = drawTarget(st);
   game.target = target;
 
   const clockOpts = {
     showHour: st !== 'minutes',
     showMinute: true,
     showMinuteLabels: minuteLabelsFor(st),
+    snap: minuteStep(),
     interactive: false,
   };
 
@@ -256,14 +316,16 @@ function nextQuestion() {
 // podobne, ale błędne odpowiedzi (typowe pomyłki dzieci)
 function distractor(st, t) {
   if (st === 'hours') return { h: pick([t.h % 12 + 1, (t.h + 10) % 12 + 1, rnd(1, 12)]), m: 0 };
+  const near = settings.exact ? [1, 2, 5, 59, 58, 55] : [5, 10, 55, 50];
+  const shiftM = (k) => (t.m + k) % 60;
   if (st === 'minutes') {
-    const asNumber = t.m / 5 || 12; // dziecko odczytuje cyfrę zamiast minut
-    return { h: 12, m: pick([asNumber % 60, (t.m + 5) % 60, (t.m + 55) % 60, rnd(0, 11) * 5]) };
+    const asNumber = Math.floor(t.m / 5) || 12; // dziecko odczytuje cyfrę zamiast minut
+    return { h: 12, m: pick([asNumber, shiftM(pick(near)), shiftM(pick(near)), randomTarget('minutes').m]) };
   }
   return pick([
-    { h: t.h % 12 + 1, m: t.m },                // godzina za dużo
-    { h: t.h, m: (t.m + pick([5, 10, 55])) % 60 },
-    { h: t.m / 5 || 12, m: ((t.h % 12) * 5) },   // zamienione wskazówki
+    { h: t.h % 12 + 1, m: t.m },                       // godzina za dużo
+    { h: t.h, m: shiftM(pick(near)) },
+    { h: Math.floor(t.m / 5) || 12, m: (t.h % 12) * 5 }, // zamienione wskazówki
     randomTarget('both'),
   ]);
 }
@@ -319,7 +381,7 @@ function hintFor(given) {
       ? `Spójrz na <b class="red">krótką</b> wskazówkę – na którą cyfrę pokazuje?`
       : `Spójrz na <b class="red">krótką</b> wskazówkę. Stoi między dwiema cyframi – weź mniejszą.`;
   }
-  if (given.m !== t.m) return `Spójrz na <b class="blue">długą</b> wskazówkę i policz co 5: 5, 10, 15…`;
+  if (given.m !== t.m) return `Spójrz na <b class="blue">długą</b> wskazówkę i policz co 5: 5, 10, 15…${settings.exact ? ', a potem dolicz małe kreski po 1' : ''}`;
   return 'Spróbuj jeszcze raz!';
 }
 
